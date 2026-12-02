@@ -1,35 +1,32 @@
-import { test, expect } from '@playwright/test';
+import { test, expect } from './fixtures';
 import { USERS } from './data';
 
 test.describe('Вхід до системи', () => {
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/');
+  test.use({ storageState: { cookies: [], origins: [] } });
+
+  test.beforeEach(async ({ loginPage }) => {
+    await loginPage.open();
   });
 
-  test('коректні дані відкривають каталог', async ({ page }) => {
-    await page.getByPlaceholder('Username').fill(USERS.standard.username);
-    await page.getByPlaceholder('Password').fill(USERS.standard.password);
-    await page.getByRole('button', { name: 'Login' }).click();
+  test('коректні дані відкривають каталог', async ({ page, loginPage }) => {
+    await loginPage.loginAs(USERS.standard.username, USERS.standard.password);
 
     await expect(page).toHaveURL(/inventory\.html/);
-    await expect(page.getByText('Products')).toBeVisible();
+    await expect(loginPage.productsHeading).toBeVisible();
   });
 
-  test('заблокований користувач бачить повідомлення про помилку', async ({ page }) => {
-    await page.getByPlaceholder('Username').fill(USERS.locked.username);
-    await page.getByPlaceholder('Password').fill(USERS.locked.password);
-    await page.getByRole('button', { name: 'Login' }).click();
+  test('заблокований користувач бачить повідомлення про помилку', async ({ page, loginPage }) => {
+    await loginPage.loginAs(USERS.locked.username, USERS.locked.password);
 
-    const error = page.getByTestId('error');
-    await expect(error).toBeVisible();
-    await expect(error).toContainText(/locked out/i);
+    await expect(loginPage.error).toBeVisible();
+    await expect(loginPage.error).toContainText(/locked out/i);
     await expect(page).not.toHaveURL(/inventory/);
   });
 
-  test('порожні поля не дають увійти', async ({ page }) => {
-    await page.getByRole('button', { name: 'Login' }).click();
+  test('порожні поля не дають увійти', async ({ page, loginPage }) => {
+    await loginPage.loginAs('', '');
 
-    await expect(page.getByTestId('error')).toContainText(/Username is required/i);
+    await expect(loginPage.error).toContainText(/Username is required/i);
     await expect(page).not.toHaveURL(/inventory/);
   });
 });
